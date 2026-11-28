@@ -5,7 +5,7 @@ import { expect } from "expect";
 
 import type { BotContext } from "#/context.ts";
 import log from "#log";
-import InstagramLink from "./instagram.ts";
+import InstagramLink, { apiStrategy, kkInstagramStrategy } from "./instagram.ts";
 
 void describe("instagram pattern matching", () => {
     void test("base cases", () => {
@@ -96,7 +96,6 @@ void describe("instagram media reply", () => {
 
     void test("logs errors when sending media fails", async () => {
         const error = mock.method(log, "error", () => undefined);
-        mock.method(InstagramLink.prototype, "tryYtDl", async () => false);
         mock.method(globalThis, "fetch", async () =>
             Response.json({ contents: [{ videos: [{ url: "https://cdn/a.mp4" }] }] }),
         );
@@ -113,9 +112,12 @@ void describe("instagram media reply", () => {
         } as unknown as BotContext;
 
         // The fallback reply fails too, which ends the handler without waiting for embeds
-        await expect(new InstagramLink().handleSpecialMessage(message, context)).rejects.toBe(
-            uploadError,
-        );
+        await expect(
+            new InstagramLink([apiStrategy, kkInstagramStrategy]).handleSpecialMessage(
+                message,
+                context,
+            ),
+        ).rejects.toBe(uploadError);
 
         expect(error.mock.calls[0].arguments[0]).toBe(uploadError);
     });
