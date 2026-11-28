@@ -3,6 +3,8 @@ import type { Message } from "discord.js";
 import type { SpecialCommand } from "#/commands/command.ts";
 import type { BotContext } from "#/context.ts";
 import * as instagramService from "#/service/instagram.ts";
+import * as ytDlService from "#/service/ytDl.ts";
+import TempDir from "#/utils/TempDir.ts";
 import { replyWithFallbackEmbed } from "#/utils/embedUtils.ts";
 import log from "#log";
 
@@ -22,11 +24,7 @@ export default class InstagramLink implements SpecialCommand {
     randomness = 1;
     cooldownTime = 0;
 
-    matches(message: Message<boolean>, context: BotContext): boolean {
-        if (!instagramService.isAvailable(context)) {
-            return false;
-        }
-
+    matches(message: Message<boolean>): boolean {
         // See instagram.test.ts for spec
         return InstagramLink.matchesPattern(message.content);
     }
@@ -63,44 +61,76 @@ export default class InstagramLink implements SpecialCommand {
         await message.channel.sendTyping();
 
         for (const postUri of urisToProcess) {
+            // Order: yt-dlp -> social-media-video-downloader API -> kkinstagram embed
+            if (await this.tryYtDl(message, context, postUri)) {
+                continue;
+            }
+
+            // Share links contain an opaque token that only redirects to the actual post, so the API can't handle them
+            if (!postUri.includes("/share/") && (await this.tryApi(message, context, postUri))) {
+                continue;
+            }
+
             const fallbackUrl = postUri.replace(
                 /^https?:\/\/(?:www\.)?instagram\.com/,
                 "https://kkinstagram.com",
             );
-
-            // Share links contain an opaque token that only redirects to the actual post
-            if (postUri.includes("/share/")) {
-                await replyWithFallbackEmbed(message, fallbackUrl);
-                return;
-            }
-
-            try {
-                const [shortCode] = InstagramLink.extractShortCodes(postUri);
-                const result = await instagramService.downloadInstagramContent(context, shortCode);
-                if (!result.success) {
-                    await replyWithFallbackEmbed(message, fallbackUrl);
-                    return;
-                }
-
-                const videoFiles = result.videoUrls.map((url, idx) => ({
-                    attachment: url,
-                    name: `Drecksvideo_${idx}.mp4`,
-                }));
-                const imageFiles = result.imageUrls.map((url, idx) => ({
-                    attachment: url,
-                    name: `Drecksbild_${idx}.jpg`,
-                }));
-
-                // We need to reply, since we cannot edit a message created by a different user (only remove embeds)
-                await message.reply({
-                    files: [...imageFiles, ...videoFiles],
-                    allowedMentions: { repliedUser: false },
-                });
-            } catch (err) {
-                log.error(err, "Could not send Instagram media");
-                await replyWithFallbackEmbed(message, fallbackUrl);
-            }
+            await replyWithFallbackEmbed(message, fallbackUrl);
+            return;
         }
         await message.suppressEmbeds(true);
+    }
+
+    async tryYtDl(message: Message<true>, context: BotContext, postUri: string): Promise<boolean> {
+        await using tempDir = await TempDir.create("yt-dl");
+        const result = await ytDlService.downloadVideo(context, tempDir.path, postUri);
+        if (result.result !== "success") {
+            log.info({ postUri, result }, "yt-dlp could not download Instagram post");
+            return false;
+        }
+
+        try {
+            // We need to reply, since we cannot edit a message created by a different user (only remove embeds)
+            await message.reply({
+                files: [{ attachment: result.fileName, name: "Drecksvideo.mp4" }],
+                allowedMentions: { repliedUser: false },
+            });
+            return true;
+        } catch (err) {
+            log.error(err, "Could not send Instagram video downloaded via yt-dlp");
+            return false;
+        }
+    }
+
+    async tryApi(message: Message<true>, context: BotContext, postUri: string): Promise<boolean> {
+        if (!instagramService.isAvailable(context)) {
+            return false;
+        }
+
+        const [shortCode] = InstagramLink.extractShortCodes(postUri);
+        const result = await instagramService.downloadInstagramContent(context, shortCode);
+        if (!result.success) {
+            return false;
+        }
+
+        const videoFiles = result.videoUrls.map((url, idx) => ({
+            attachment: url,
+            name: `Drecksvideo_${idx}.mp4`,
+        }));
+        const imageFiles = result.imageUrls.map((url, idx) => ({
+            attachment: url,
+            name: `Drecksbild_${idx}.jpg`,
+        }));
+
+        try {
+            await message.reply({
+                files: [...imageFiles, ...videoFiles],
+                allowedMentions: { repliedUser: false },
+            });
+            return true;
+        } catch (err) {
+            log.error(err, "Could not send Instagram media");
+            return false;
+        }
     }
 }

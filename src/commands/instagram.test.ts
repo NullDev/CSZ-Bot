@@ -96,6 +96,7 @@ void describe("instagram media reply", () => {
 
     void test("logs errors when sending media fails", async () => {
         const error = mock.method(log, "error", () => undefined);
+        mock.method(InstagramLink.prototype, "tryYtDl", async () => false);
         mock.method(globalThis, "fetch", async () =>
             Response.json({ contents: [{ videos: [{ url: "https://cdn/a.mp4" }] }] }),
         );

@@ -52,7 +52,8 @@ class YoutubeDownloader {
             ...this.#commonOptions,
             maxFilesize: String(100 * 1024 * 1024), // 100 MB
             mergeOutputFormat: "mp4",
-            format: "bestvideo[height<=720]+bestaudio",
+            // Some sites (e.g. Instagram) only offer pre-merged formats
+            format: "bestvideo[height<=720]+bestaudio/best[height<=720]/best",
             output: fullOutFile,
             abortOnError: true,
         } satisfies Flags;
