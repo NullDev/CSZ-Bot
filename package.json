@@ -59,7 +59,7 @@
     "@types/node-cron": "^3.0.11",
     "expect": "^30.5.2",
     "lefthook": "^2.2.4",
-    "oxfmt": "^0.78.0",
+    "oxfmt": "^0.80.0",
     "oxlint": "^1.93.0",
     "oxlint-tsgolint": "^7.0.2009",
     "typescript": "^7.0.2"
