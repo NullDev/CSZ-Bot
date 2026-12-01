@@ -31,9 +31,9 @@
   },
   "dependencies": {
     "@discordjs/voice": "^0.19.2",
-    "@napi-rs/canvas": "1.1.1",
+    "@napi-rs/canvas": "1.2.1",
     "@resvg/resvg-js": "^2.6.2",
-    "@sentry/node": "^11.12.0",
+    "@sentry/node": "^11.21.0",
     "@snazzah/davey": "^0.2.0",
     "@spotify/web-api-ts-sdk": "^1.2.0",
     "chrono-node": "^2.10.3",
@@ -59,8 +59,8 @@
     "@types/node-cron": "^3.0.11",
     "expect": "^30.5.2",
     "lefthook": "^2.2.4",
-    "oxfmt": "^0.78.0",
-    "oxlint": "^1.93.0",
+    "oxfmt": "^0.81.0",
+    "oxlint": "^1.96.0",
     "oxlint-tsgolint": "^7.0.2009",
     "typescript": "^7.0.2"
   },
