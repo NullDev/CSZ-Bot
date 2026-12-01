@@ -1,10 +1,11 @@
+import * as fs from "node:fs/promises";
+
 import type { Message } from "discord.js";
 
 import type { SpecialCommand } from "#/commands/command.ts";
 import type { BotContext } from "#/context.ts";
 import * as instagramService from "#/service/instagram.ts";
 import * as ytDlService from "#/service/ytDl.ts";
-import TempDir from "#/utils/TempDir.ts";
 import { replyWithFallbackEmbed } from "#/utils/embedUtils.ts";
 import log from "#log";
 
@@ -31,7 +32,7 @@ export interface InstagramStrategy {
 export const ytDlStrategy: InstagramStrategy = {
     name: "yt-dlp",
     async handle(message, context, postUri) {
-        await using tempDir = await TempDir.create("yt-dl");
+        await using tempDir = await fs.mkdtempDisposable("yt-dl");
         const result = await ytDlService.downloadVideo(context, tempDir.path, postUri);
         if (result.result !== "success") {
             log.info({ postUri, result }, "yt-dlp could not download Instagram post");

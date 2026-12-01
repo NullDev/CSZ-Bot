@@ -1,3 +1,5 @@
+import * as fs from "node:fs/promises";
+
 import {
     type CommandInteraction,
     MessageFlags,
@@ -9,7 +11,6 @@ import type { BotContext } from "#/context.ts";
 
 import * as ytDlService from "#/service/ytDl.ts";
 import assertNever from "#/utils/assertNever.ts";
-import TempDir from "#/utils/TempDir.ts";
 
 export default class PollYoutubeDownloadCommand implements ApplicationCommand {
     name = "yt-dl";
@@ -51,7 +52,7 @@ export default class PollYoutubeDownloadCommand implements ApplicationCommand {
 
         await command.deferReply();
 
-        await using tempDir = await TempDir.create("yt-dl");
+        await using tempDir = await fs.mkdtempDisposable("yt-dl");
         const result = await ytDlService.downloadVideo(context, tempDir.path, link);
         switch (result.result) {
             case "aborted":

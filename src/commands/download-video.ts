@@ -1,3 +1,5 @@
+import * as fs from "node:fs/promises";
+
 import {
     ApplicationCommandType,
     type CommandInteraction,
@@ -10,7 +12,6 @@ import type { BotContext } from "#/context.ts";
 import type { ApplicationCommand } from "#/commands/command.ts";
 import * as ytDlService from "#/service/ytDl.ts";
 import assertNever from "#/utils/assertNever.ts";
-import TempDir from "#/utils/TempDir.ts";
 
 export default class DownloadVideoCommand implements ApplicationCommand {
     name = "Download Video"; // Must be upper case, because this name will be matched against the application command name
@@ -62,7 +63,7 @@ export default class DownloadVideoCommand implements ApplicationCommand {
 
         const link = links[0];
 
-        await using tempDir = await TempDir.create("yt-dl");
+        await using tempDir = await fs.mkdtempDisposable("yt-dl");
         const result = await ytDlService.downloadVideo(context, tempDir.path, link);
         switch (result.result) {
             case "aborted":
