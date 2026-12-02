@@ -30,7 +30,7 @@ export default class ZusammenfassungCommand implements MessageCommand {
         const modification = randomBoolean(0.1)
             ? "Be sarcastic."
             : randomBoolean(0.1)
-              ? `Add random/matching discord emotes to each message. Available emotes which you have to include verbatim (with everything between < and >): ${serverEmotes.join(" ")}`
+              ? `Add random/matching discord emotes to each message based on the emote name. Emote format: "<:name:id>" Available emotes which you have to include verbatim (with everything between < and >): ${serverEmotes.join(" ")}`
               : "";
 
         let summary;
