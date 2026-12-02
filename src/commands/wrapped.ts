@@ -25,6 +25,15 @@ type Page = {
 const fmt = (n: number, digits = 0) =>
     n.toLocaleString("de-DE", { minimumFractionDigits: digits, maximumFractionDigits: digits });
 
+async function timed<T>(name: string, fn: () => Promise<T>): Promise<T> {
+    const start = performance.now();
+    try {
+        return await fn();
+    } finally {
+        log.info(`wrapped: "${name}" stats took ${Math.round(performance.now() - start)}ms`);
+    }
+}
+
 export default class WrappedCommand implements ApplicationCommand {
     name = "wrapped";
     description = "Zeigt deine Jahresstatistiken";
@@ -39,16 +48,17 @@ export default class WrappedCommand implements ApplicationCommand {
     }
 
     async #buildPages(context: BotContext, user: User, range: statsService.YearRange) {
-        const [poll, loot, honor, penis, boobs, quotes, emotes, spotify] = await Promise.all([
-            statsService.getPollStats(user.id, range),
-            statsService.getLootStats(user.id, range),
-            statsService.getHonorStats(user.id),
-            statsService.getPenisStats(user.id, range),
-            statsService.getBoobsStats(user.id, range),
-            statsService.getQuoteStats(user.id, range),
-            statsService.getTopEmotes(range, 5),
+        // The sqlite driver is synchronous, so running these in parallel would not help anyway
+        const poll = await timed("polls", () => statsService.getPollStats(user.id, range));
+        const loot = await timed("loot", () => statsService.getLootStats(user.id, range));
+        const honor = await timed("honor", () => statsService.getHonorStats(user.id));
+        const penis = await timed("penis", () => statsService.getPenisStats(user.id, range));
+        const boobs = await timed("boobs", () => statsService.getBoobsStats(user.id, range));
+        const quotes = await timed("quotes", () => statsService.getQuoteStats(user.id, range));
+        const emotes = await timed("emotes", () => statsService.getTopEmotes(range, 5));
+        const spotify = await timed("spotify", () =>
             statsService.getSpotifyStats(user.id, range, 5),
-        ]);
+        );
 
         const pages: Page[] = [];
 
@@ -186,8 +196,19 @@ export default class WrappedCommand implements ApplicationCommand {
     }
 
     async #createWrappedView(context: BotContext, interaction: CommandInteraction, user: User) {
+        // Computing the stats can take longer than the 3 seconds Discord gives us to respond
+        await interaction.deferReply();
+
         const year = zonedNow().year;
-        const pages = await this.#buildPages(context, user, statsService.getYearRange(year));
+
+        let pages: Page[];
+        try {
+            pages = await this.#buildPages(context, user, statsService.getYearRange(year));
+        } catch (err) {
+            log.error(err, "Could not compute wrapped stats");
+            await interaction.editReply("Beim Berechnen deines Wrapped ist was explodiert. 💥");
+            throw err;
+        }
 
         function buildMessageData(pageIndex: number, disabled = false) {
             const page = pages[pageIndex];
@@ -219,17 +240,10 @@ export default class WrappedCommand implements ApplicationCommand {
 
         let pageIndex = 0;
 
-        const callbackResponse = await interaction.reply({
+        const message = await interaction.editReply({
             ...buildMessageData(pageIndex),
             flags: MessageFlags.IsComponentsV2,
-            withResponse: true,
-            tts: false,
         });
-
-        const message = callbackResponse.resource?.message;
-        if (message === null || message === undefined) {
-            throw new Error("Expected message to be present.");
-        }
 
         const collector = message.createMessageComponentCollector({
             componentType: ComponentType.Button,
