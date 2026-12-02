@@ -30,7 +30,7 @@ export async function createSummary(
         throw new Error("OpenAI configuration is not set");
     }
 
-    const payload = messages.map(msg => `${msg.author}: ${msg.content}`).join("\n");
+    const payload = messages.map(msg => JSON.stringify(msg)).join("\n");
 
     const response = await client.chat.completions.create({
         model: "z-ai/glm-5.3",
