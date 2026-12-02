@@ -1,9 +1,11 @@
 import { mkdir } from "node:fs/promises";
 
 import pino, { type LoggerOptions } from "pino";
+import pretty from "pino-pretty";
 
 const logLevel = process.env.LOG_LEVEL ?? "info";
-const nodeEnv = process.env.NODE_ENV ?? "development";
+// `node --test` sets NODE_TEST_CONTEXT in test processes
+const nodeEnv = process.env.NODE_ENV ?? (process.env.NODE_TEST_CONTEXT ? "test" : "development");
 
 const logDir = "data/logs";
 
@@ -25,13 +27,6 @@ const loggingConfigs = {
     },
     test: {
         level: logLevel,
-        transport: {
-            target: "pino-pretty",
-            options: {
-                colorize: false,
-                ignore: "pid,hostname",
-            },
-        },
     },
     production: {
         level: logLevel,
@@ -61,4 +56,7 @@ const loggingConfigs = {
 
 const loggingConfig = loggingConfigs[nodeEnv];
 
-export default pino(loggingConfig);
+// Transports run in a worker thread, which sometimes keeps test processes alive after all tests finished
+export default nodeEnv === "test"
+    ? pino(loggingConfig, pretty({ colorize: false, ignore: "pid,hostname", sync: true }))
+    : pino(loggingConfig);
