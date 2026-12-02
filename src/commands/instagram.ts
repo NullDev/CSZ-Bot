@@ -39,6 +39,7 @@ export const ytDlStrategy: InstagramStrategy = {
             return false;
         }
 
+        log.info({ postUri, result }, "Downloaded Instagram content via yt-dlp");
         return await replyWithFiles(message, [
             { attachment: result.fileName, name: "Drecksvideo.mp4" },
         ]);
@@ -68,6 +69,8 @@ export const apiStrategy: InstagramStrategy = {
             attachment: url,
             name: `Drecksbild_${idx}.jpg`,
         }));
+
+        log.info({ postUri, result }, "Downloaded Instagram content via API");
         return await replyWithFiles(message, [...imageFiles, ...videoFiles]);
     },
 };
@@ -80,6 +83,7 @@ export const kkInstagramStrategy: InstagramStrategy = {
             /^https?:\/\/(?:www\.)?instagram\.com/,
             "https://kkinstagram.com",
         );
+        log.info({ postUri: fallbackUrl }, "Using kkinstagram fallback URL");
         await replyWithFallbackEmbed(message, fallbackUrl);
         return true;
     },
