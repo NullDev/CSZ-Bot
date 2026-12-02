@@ -4,6 +4,7 @@ import type { ProcessableMessage } from "#/service/command.ts";
 
 import * as llm from "#/service/llm.ts";
 import * as chunking from "#/service/chunking.ts";
+import { randomBoolean } from "#/service/random.ts";
 
 export default class ZusammenfassungCommand implements MessageCommand {
     name = "zusammenfassung";
@@ -22,9 +23,11 @@ export default class ZusammenfassungCommand implements MessageCommand {
 
         await message.channel.sendTyping();
 
+        const sarcasm = randomBoolean(0.1) ? "Be sarcastic." : "";
+
         let summary;
         if (llm.isAvailable(context)) {
-            summary = await llm.createSummary(context, chatMessages);
+            summary = await llm.createSummary(context, chatMessages, sarcasm);
             if (summary.length === 0) {
                 summary = [
                     {

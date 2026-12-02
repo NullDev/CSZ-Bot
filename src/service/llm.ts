@@ -23,6 +23,7 @@ export function isAvailable(context: BotContext): boolean {
 export async function createSummary(
     context: BotContext,
     messages: SummaryChatMessage[],
+    additionalInstructions?: string,
 ): Promise<AiSummary> {
     const client = context.openAiClient;
     if (!client) {
@@ -37,7 +38,8 @@ export async function createSummary(
             {
                 role: "system",
                 content:
-                    "You are a helpful discord bot that summarizes chat conversations. Keep the summaries EXTREMELY concise. Mention every participant explicitly. Use the same language for summaries as the messages are in. When in doubt, use german. Maxumum 20 words per participant.",
+                    "You are a helpful discord bot that summarizes chat conversations. Keep the summaries EXTREMELY concise. Mention every participant explicitly. Use the same language for summaries as the messages are in. When in doubt, use german. Maxumum 20 words per participant." +
+                    (additionalInstructions ? ` ${additionalInstructions}` : ""),
             },
             {
                 role: "user",
