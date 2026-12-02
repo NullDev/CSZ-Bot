@@ -19,6 +19,8 @@ export default class ZusammenfassungCommand implements MessageCommand {
             content: m.content,
         }));
 
+        await message.channel.sendTyping();
+
         const summary = llm.isAvailable(context)
             ? await llm.createSummary(context, chatMessages)
             : this.#bestUsefulSummary(chatMessages);
