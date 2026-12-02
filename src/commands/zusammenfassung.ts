@@ -16,10 +16,12 @@ export default class ZusammenfassungCommand implements MessageCommand {
             before: message.id,
         });
 
-        const chatMessages: llm.SummaryChatMessage[] = messages.map(m => ({
-            author: m.author.displayName,
-            content: m.content,
-        }));
+        const chatMessages = messages
+            .map(m => ({
+                author: m.author.displayName,
+                content: m.content,
+            }))
+            .toReversed();
 
         await message.channel.sendTyping();
 
