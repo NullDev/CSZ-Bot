@@ -32,7 +32,7 @@ export async function createSummary(
     const payload = messages.map(msg => `${msg.author}: ${msg.content}`).join("\n");
 
     const response = await client.chat.completions.create({
-        model: "Qwen/Qwen3.6-35B-A3B-FP8",
+        model: "z-ai/glm-5.3",
         messages: [
             {
                 role: "system",
@@ -52,5 +52,9 @@ export async function createSummary(
             },
         },
     });
-    return responseFormatSchema.parse(response.choices[0].message.content);
+    const content = response.choices[0]?.message.content;
+    if (!content) {
+        throw new Error("LLM returned no content");
+    }
+    return responseFormatSchema.parse(JSON.parse(content));
 }
