@@ -3,6 +3,7 @@ import type { BotContext } from "#/context.ts";
 import type { ProcessableMessage } from "#/service/command.ts";
 
 import * as llm from "#/service/llm.ts";
+import * as chunking from "#/service/chunking.ts";
 
 export default class ZusammenfassungCommand implements MessageCommand {
     name = "zusammenfassung";
@@ -25,9 +26,16 @@ export default class ZusammenfassungCommand implements MessageCommand {
             ? await llm.createSummary(context, chatMessages)
             : this.#bestUsefulSummary(chatMessages);
 
-        await message.channel.send(
-            `Habe ${messages.size} Nachrichten abrufen können:\n${summary.map(s => `- ${s.userName}: ${s.messagesSummary}`).join("\n")}`,
-        );
+        const response = [
+            `Habe ${messages.size} Nachrichten abrufen können:`,
+            ...summary.map(s => `- ${s.userName}: ${s.messagesSummary}`),
+        ];
+
+        const chunks = chunking.splitInChunks(response, { charLimitPerChunk: 1000 });
+
+        for (const chunk of chunks) {
+            await message.channel.send(chunk);
+        }
     }
 
     #bestUsefulSummary(messages: llm.SummaryChatMessage[]): llm.AiSummary {
