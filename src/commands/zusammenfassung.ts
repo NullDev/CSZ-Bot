@@ -25,7 +25,9 @@ export default class ZusammenfassungCommand implements MessageCommand {
 
         await message.channel.sendTyping();
 
-        const serverEmotes = context.guild.emojis.cache.map(e => `<:${e.name}:${e.id}>`);
+        const serverEmotes = context.guild.emojis.cache
+            .map(e => `<:${e.name}:${e.id}>`)
+            .slice(0, 20);
 
         const modification = randomBoolean(0.1)
             ? "Be sarcastic."
