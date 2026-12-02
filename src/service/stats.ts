@@ -1,383 +1,410 @@
-//
-// !CAUTION! this file is entirely vibe-coded and only used for dönerjesus-wrapped
-// !CAUTION! It will be deleted in 2026-01-01
-//
-
-import { sql } from "kysely";
+import { sql, type Kysely } from "kysely";
 import type { Snowflake } from "discord.js";
 
 import type { Database } from "#/storage/db/model.ts";
-import type { Kysely } from "kysely";
+import { LootAttributeClass, LootAttributeKind, LootKind } from "#/service/lootData.ts";
 import db from "#db";
 
 /**
- * Statistics about polls
+ * Lexicographically comparable bounds. Works for both sqlite's `current_timestamp` format
+ * (`YYYY-MM-DD HH:MM:SS`) and ISO 8601 instants (`YYYY-MM-DDTHH:MM:SSZ`).
  */
+export interface YearRange {
+    year: number;
+    start: string;
+    end: string;
+}
+
+export function getYearRange(year: number): YearRange {
+    return {
+        year,
+        start: `${String(year).padStart(4, "0")}-01-01`,
+        end: `${String(year + 1).padStart(4, "0")}-01-01`,
+    };
+}
+
+function percentileBelow(values: readonly number[], value: number): number {
+    if (values.length === 0) {
+        return 0;
+    }
+    const below = values.filter(v => v < value).length;
+    return Math.round((below / values.length) * 10000) / 100;
+}
+
+function average(values: readonly number[]): number {
+    return values.length === 0 ? 0 : values.reduce((a, b) => a + b, 0) / values.length;
+}
+
 export interface PollStats {
     totalPolls: number;
     totalVotes: number;
-    userPolls?: number;
-    userVotes?: number;
+    userPolls: number;
+    userVotedPolls: number;
 }
 
-/**
- * Statistics about user inventory
- */
-export interface InventoryStats {
-    itemCount: number;
-    percentile: number;
-}
-
-/**
- * Statistics about honor points
- */
-export interface HonorStats {
-    collectedPoints: number;
-    awardedPoints: number;
-    votesGiven: number;
-}
-
-/**
- * Statistics about penis measurements
- */
-export interface PenisStats {
-    averageSize: number;
-    averageRadius: number;
-    minSize: number;
-    maxSize: number;
-    minRadius: number;
-    maxRadius: number;
-    userSize?: number;
-    userRadius?: number;
-    userSizePercentile?: number;
-    userRadiusPercentile?: number;
-}
-
-/**
- * Statistics about boobs measurements
- */
-export interface BoobsStats {
-    averageSize: number;
-    minSize: number;
-    maxSize: number;
-    userSize?: number;
-    userSizePercentile?: number;
-}
-
-/**
- * Statistics about emotes
- */
-export interface EmoteStats {
-    emoteId: Snowflake;
-    emoteName: string;
-    isAnimated: boolean;
-    usageCount: number;
-}
-
-/**
- * Get poll statistics
- */
 export async function getPollStats(
-    userId?: Snowflake,
+    userId: Snowflake,
+    range: YearRange,
     ctx: Kysely<Database> = db(),
 ): Promise<PollStats> {
-    const totalPollsResult = await ctx
-        .selectFrom("polls")
-        .select(({ fn }) => fn.countAll<number>().as("count"))
-        .executeTakeFirstOrThrow();
-
-    const totalVotesResult = await ctx
-        .selectFrom("pollAnswers")
-        .select(({ fn }) => fn.countAll<number>().as("count"))
-        .executeTakeFirstOrThrow();
-
-    const result: PollStats = {
-        totalPolls: totalPollsResult.count,
-        totalVotes: totalVotesResult.count,
-    };
-
-    if (userId) {
-        const userPollsResult = await ctx
+    const [totalPolls, totalVotes, userPolls, userVotedPolls] = await Promise.all([
+        ctx
+            .selectFrom("polls")
+            .where("createdAt", ">=", range.start)
+            .where("createdAt", "<", range.end)
+            .select(({ fn }) => fn.countAll<number>().as("count"))
+            .executeTakeFirstOrThrow(),
+        ctx
+            .selectFrom("pollAnswers")
+            .where("createdAt", ">=", range.start)
+            .where("createdAt", "<", range.end)
+            .select(({ fn }) => fn.countAll<number>().as("count"))
+            .executeTakeFirstOrThrow(),
+        ctx
             .selectFrom("polls")
             .where("authorId", "=", userId)
+            .where("createdAt", ">=", range.start)
+            .where("createdAt", "<", range.end)
             .select(({ fn }) => fn.countAll<number>().as("count"))
-            .executeTakeFirstOrThrow();
-
-        const userVotesResult = await ctx
+            .executeTakeFirstOrThrow(),
+        ctx
             .selectFrom("pollAnswers")
-            .where("userId", "=", userId)
-            .select(({ fn }) => fn.countAll<number>().as("count"))
-            .executeTakeFirstOrThrow();
+            .innerJoin("pollOptions", "pollOptions.id", "pollAnswers.optionId")
+            .where("pollAnswers.userId", "=", userId)
+            .where("pollAnswers.createdAt", ">=", range.start)
+            .where("pollAnswers.createdAt", "<", range.end)
+            .select(({ fn }) => fn.count<number>("pollOptions.pollId").distinct().as("count"))
+            .executeTakeFirstOrThrow(),
+    ]);
 
-        result.userPolls = userPollsResult.count;
-        result.userVotes = userVotesResult.count;
-    }
-
-    return result;
+    return {
+        totalPolls: totalPolls.count,
+        totalVotes: totalVotes.count,
+        userPolls: userPolls.count,
+        userVotedPolls: userVotedPolls.count,
+    };
 }
 
-/**
- * Get inventory statistics for a user
- */
-export async function getInventoryStats(
+export interface LootStats {
+    /** Items currently in the inventory */
+    itemCount: number;
+    itemCountPercentile: number;
+    /** Drops claimed in the year (excluding "Nichts") */
+    dropsClaimed: number;
+    nothingClaimed: number;
+    doubleOrNothingWins: number;
+    merkurleiterWins: number;
+    favoriteItem?: { displayName: string; count: number };
+    rarestItem?: { displayName: string; rarity: string; shortDisplay: string };
+}
+
+export async function getLootStats(
     userId: Snowflake,
+    range: YearRange,
     ctx: Kysely<Database> = db(),
-): Promise<InventoryStats> {
-    // Get user's item count (excluding deleted items)
-    const userItemsResult = await ctx
+): Promise<LootStats> {
+    const inYear = ctx
         .selectFrom("loot")
         .where("winnerId", "=", userId)
-        .where("deletedAt", "is", null)
-        .select(({ fn }) => fn.countAll<number>().as("count"))
-        .executeTakeFirstOrThrow();
+        .where("claimedAt", ">=", range.start)
+        .where("claimedAt", "<", range.end);
 
-    const itemCount = userItemsResult.count;
+    const [allUserCounts, byOrigin, favoriteItem, rarestItem] = await Promise.all([
+        ctx
+            .selectFrom("loot")
+            .where("deletedAt", "is", null)
+            .where("lootKindId", "!=", LootKind.NICHTS)
+            .groupBy("winnerId")
+            .select(["winnerId", ({ fn }) => fn.countAll<number>().as("count")])
+            .execute(),
+        inYear
+            .groupBy("origin")
+            .select([
+                "origin",
+                ({ fn }) => fn.countAll<number>().as("count"),
+                ({ fn }) =>
+                    fn
+                        .sum<number>(
+                            sql`case when "lootKindId" = ${LootKind.NICHTS} then 1 else 0 end`,
+                        )
+                        .as("nothingCount"),
+            ])
+            .execute(),
+        inYear
+            .where("lootKindId", "!=", LootKind.NICHTS)
+            .where("origin", "in", ["drop", "double-or-nothing", "merkurleiter", "birthday"])
+            .groupBy(["lootKindId", "displayName"])
+            .select(["displayName", ({ fn }) => fn.countAll<number>().as("count")])
+            .orderBy("count", "desc")
+            .orderBy("displayName", "asc")
+            .limit(1)
+            .executeTakeFirst(),
+        ctx
+            .selectFrom("loot")
+            .innerJoin("lootAttribute", "lootAttribute.lootId", "loot.id")
+            .where("loot.winnerId", "=", userId)
+            .where("loot.deletedAt", "is", null)
+            .where("lootAttribute.deletedAt", "is", null)
+            .where("lootAttribute.attributeClassId", "=", LootAttributeClass.RARITY)
+            .where("lootAttribute.attributeKindId", ">", LootAttributeKind.RARITY_NORMAL)
+            .select([
+                "loot.displayName",
+                "lootAttribute.displayName as rarity",
+                "lootAttribute.shortDisplay",
+            ])
+            .orderBy("lootAttribute.attributeKindId", "desc")
+            .orderBy("loot.claimedAt", "asc")
+            .limit(1)
+            .executeTakeFirst(),
+    ]);
 
-    // Get all users' item counts for percentile calculation
-    const allUserCounts = await ctx
-        .selectFrom("loot")
-        .where("deletedAt", "is", null)
-        .groupBy("winnerId")
-        .select(["winnerId", ({ fn }) => fn.countAll<number>().as("count")])
-        .orderBy("count", "asc")
-        .execute();
-
-    if (allUserCounts.length === 0) {
-        return {
-            itemCount,
-            percentile: 0,
-        };
-    }
-
-    // Calculate percentile
-    const totalUsers = allUserCounts.length;
-    const usersWithLessItems = allUserCounts.filter(u => u.count < itemCount).length;
-    const percentile = (usersWithLessItems / totalUsers) * 100;
+    const itemCount = allUserCounts.find(u => u.winnerId === userId)?.count ?? 0;
+    const originCount = (origin: string) => byOrigin.find(o => o.origin === origin)?.count ?? 0;
+    const nothingClaimed = byOrigin.find(o => o.origin === "drop")?.nothingCount ?? 0;
 
     return {
         itemCount,
-        percentile: Math.round(percentile * 100) / 100, // Round to 2 decimal places
+        itemCountPercentile: percentileBelow(
+            allUserCounts.map(u => u.count),
+            itemCount,
+        ),
+        dropsClaimed: originCount("drop") - nothingClaimed,
+        nothingClaimed,
+        doubleOrNothingWins: originCount("double-or-nothing"),
+        merkurleiterWins: originCount("merkurleiter"),
+        favoriteItem: favoriteItem && favoriteItem.count > 1 ? favoriteItem : undefined,
+        rarestItem,
     };
 }
 
+export interface HonorStats {
+    points: number;
+    /** 1-based, undefined if user has no points */
+    rank?: number;
+    totalRanked: number;
+}
+
 /**
- * Get honor points statistics for a user
+ * Honor points are a running total (with deflation), so they cannot be scoped to a year.
  */
 export async function getHonorStats(
     userId: Snowflake,
     ctx: Kysely<Database> = db(),
 ): Promise<HonorStats> {
-    // Get collected points
-    const collectedPointsResult = await ctx
+    const holders = await ctx
         .selectFrom("ehrePoints")
-        .where("userId", "=", userId)
-        .select("points")
-        .executeTakeFirst();
+        .where("points", ">=", 0.1)
+        .select(["userId", "points"])
+        .orderBy("points", "desc")
+        .execute();
 
-    const collectedPoints = collectedPointsResult?.points ?? 0;
+    const index = holders.findIndex(h => h.userId === userId);
+    return {
+        points: index === -1 ? 0 : holders[index].points,
+        rank: index === -1 ? undefined : index + 1,
+        totalRanked: holders.length,
+    };
+}
 
-    // Get votes given (awards given to others)
-    const votesGivenResult = await ctx
-        .selectFrom("ehreVotes")
-        .where("userId", "=", userId)
-        .select(({ fn }) => fn.countAll<number>().as("count"))
-        .executeTakeFirstOrThrow();
+export interface MeasurementStats {
+    measurementCount: number;
+    averageSize: number;
+    maxSize: number;
+    minSize: number;
+    /** Percentile of the user's yearly average compared to all users' yearly averages */
+    averagePercentile: number;
+    serverAverageSize: number;
+}
 
-    const votesGiven = votesGivenResult.count;
+async function getMeasurementStats(
+    table: "penis" | "boobs",
+    userId: Snowflake,
+    range: YearRange,
+    ctx: Kysely<Database>,
+): Promise<MeasurementStats | undefined> {
+    const rows = await ctx
+        .selectFrom(table)
+        .where("createdAt", ">=", range.start)
+        .where("createdAt", "<", range.end)
+        .select(["userId", "size"])
+        .execute();
 
-    // Calculate awarded points by summing up points given to others
-    // This requires looking at who received points from this user's votes
-    // We need to calculate the vote values for each vote given
-    // For simplicity, we'll count votes given and estimate points awarded
-    // The actual calculation would require the same logic as in ehre.ts getVoteValue
-    // For now, we'll just return the vote count as a proxy
+    const sizesByUser = Map.groupBy(rows, r => r.userId);
+    const userSizes = sizesByUser.get(userId)?.map(r => r.size);
+    if (!userSizes || userSizes.length === 0) {
+        return undefined;
+    }
 
-    // To get actual awarded points, we'd need to track this separately or calculate it
-    // For now, let's approximate by counting votes given
-    // In reality, awarded points depend on the voter's position in the honor ranking
-    // which changes over time, so exact calculation would be complex
-    const awardedPoints = votesGiven; // Approximate as 1 point per vote (minimum)
+    const averages = [...sizesByUser.values()].map(r => average(r.map(x => x.size)));
+    const averageSize = average(userSizes);
 
     return {
-        collectedPoints,
-        awardedPoints,
-        votesGiven,
+        measurementCount: userSizes.length,
+        averageSize,
+        maxSize: Math.max(...userSizes),
+        minSize: Math.min(...userSizes),
+        averagePercentile: percentileBelow(averages, averageSize),
+        serverAverageSize: average(averages),
     };
 }
 
-/**
- * Get penis statistics
- */
-export async function getPenisStats(
-    userId?: Snowflake,
-    ctx: Kysely<Database> = db(),
-): Promise<PenisStats> {
-    // Get latest measurement for each user using a join with max id subquery
-    // We use id as a proxy for "latest" since it's auto-incrementing
-    const maxIdsSubquery = ctx
-        .selectFrom("penis")
-        .select(["userId", ({ fn }) => fn.max<number>("id").as("maxId")])
-        .groupBy("userId")
-        .as("maxIds");
+export function getPenisStats(userId: Snowflake, range: YearRange, ctx: Kysely<Database> = db()) {
+    return getMeasurementStats("penis", userId, range, ctx);
+}
 
-    const latestMeasurements = await ctx
-        .selectFrom("penis")
-        .innerJoin(maxIdsSubquery, join =>
-            join.onRef("penis.userId", "=", "maxIds.userId").onRef("penis.id", "=", "maxIds.maxId"),
-        )
-        .select(["penis.userId", "penis.size", "penis.radius"])
+export function getBoobsStats(userId: Snowflake, range: YearRange, ctx: Kysely<Database> = db()) {
+    return getMeasurementStats("boobs", userId, range, ctx);
+}
+
+export interface QuoteStats {
+    timesQuoted: number;
+    /** 1-based, undefined if never quoted */
+    rank?: number;
+    totalQuotes: number;
+}
+
+export async function getQuoteStats(
+    userId: Snowflake,
+    range: YearRange,
+    ctx: Kysely<Database> = db(),
+): Promise<QuoteStats> {
+    const counts = await ctx
+        .selectFrom("quotedMessages")
+        .where("createdAt", ">=", range.start)
+        .where("createdAt", "<", range.end)
+        .groupBy("authorId")
+        .select(["authorId", ({ fn }) => fn.countAll<number>().as("count")])
+        .orderBy("count", "desc")
         .execute();
 
-    // Calculate statistics from latest measurements
-    if (latestMeasurements.length === 0) {
-        return {
-            averageSize: 0,
-            averageRadius: 0,
-            minSize: 0,
-            maxSize: 0,
-            minRadius: 0,
-            maxRadius: 0,
-        };
-    }
-
-    const sizes = latestMeasurements.map(m => m.size);
-    const radii = latestMeasurements.map(m => m.radius);
-
-    const averageSize = sizes.reduce((a, b) => a + b, 0) / sizes.length;
-    const averageRadius = radii.reduce((a, b) => a + b, 0) / radii.length;
-    const minSize = Math.min(...sizes);
-    const maxSize = Math.max(...sizes);
-    const minRadius = Math.min(...radii);
-    const maxRadius = Math.max(...radii);
-
-    const result: PenisStats = {
-        averageSize: Math.round(averageSize * 100) / 100,
-        averageRadius: Math.round(averageRadius * 100) / 100,
-        minSize,
-        maxSize,
-        minRadius,
-        maxRadius,
+    const timesQuoted = counts.find(c => c.authorId === userId)?.count ?? 0;
+    return {
+        timesQuoted,
+        rank: timesQuoted > 0 ? counts.filter(c => c.count > timesQuoted).length + 1 : undefined,
+        totalQuotes: counts.reduce((sum, c) => sum + c.count, 0),
     };
-
-    if (userId) {
-        // Get user's latest measurement
-        const userMeasurement = await ctx
-            .selectFrom("penis")
-            .where("userId", "=", userId)
-            .orderBy("id", "desc")
-            .selectAll()
-            .executeTakeFirst();
-
-        if (userMeasurement) {
-            result.userSize = userMeasurement.size;
-            result.userRadius = userMeasurement.radius;
-
-            // Calculate percentiles
-            const sizePercentile =
-                (sizes.filter(s => s < userMeasurement.size).length / sizes.length) * 100;
-            const radiusPercentile =
-                (radii.filter(r => r < userMeasurement.radius).length / radii.length) * 100;
-
-            result.userSizePercentile = Math.round(sizePercentile * 100) / 100;
-            result.userRadiusPercentile = Math.round(radiusPercentile * 100) / 100;
-        }
-    }
-
-    return result;
 }
 
-/**
- * Get boobs statistics
- */
-export async function getBoobsStats(
-    userId?: Snowflake,
-    ctx: Kysely<Database> = db(),
-): Promise<BoobsStats> {
-    // Get latest measurement for each user using a join with max id subquery
-    // We use id as a proxy for "latest" since it's auto-incrementing
-    const maxIdsSubquery = ctx
-        .selectFrom("boobs")
-        .select(["userId", ({ fn }) => fn.max<number>("id").as("maxId")])
-        .groupBy("userId")
-        .as("maxIds");
-
-    const latestMeasurements = await ctx
-        .selectFrom("boobs")
-        .innerJoin(maxIdsSubquery, join =>
-            join.onRef("boobs.userId", "=", "maxIds.userId").onRef("boobs.id", "=", "maxIds.maxId"),
-        )
-        .select(["boobs.userId", "boobs.size"])
-        .execute();
-
-    // Calculate statistics from latest measurements
-    if (latestMeasurements.length === 0) {
-        return {
-            averageSize: 0,
-            minSize: 0,
-            maxSize: 0,
-        };
-    }
-
-    const sizes = latestMeasurements.map(m => m.size);
-
-    const averageSize = sizes.reduce((a, b) => a + b, 0) / sizes.length;
-    const minSize = Math.min(...sizes);
-    const maxSize = Math.max(...sizes);
-
-    const result: BoobsStats = {
-        averageSize: Math.round(averageSize * 100) / 100,
-        minSize,
-        maxSize,
-    };
-
-    if (userId) {
-        // Get user's latest measurement
-        const userMeasurement = await ctx
-            .selectFrom("boobs")
-            .where("userId", "=", userId)
-            .orderBy("id", "desc")
-            .selectAll()
-            .executeTakeFirst();
-
-        if (userMeasurement) {
-            result.userSize = userMeasurement.size;
-
-            // Calculate percentile
-            const sizePercentile =
-                (sizes.filter(s => s < userMeasurement.size).length / sizes.length) * 100;
-            result.userSizePercentile = Math.round(sizePercentile * 100) / 100;
-        }
-    }
-
-    return result;
+export interface EmoteStats {
+    emoteId: Snowflake;
+    emoteName: string;
+    usageCount: number;
 }
 
-/**
- * Get most frequently used emote (global)
- */
-export async function getMostFrequentEmote(
-    limit: number = 1,
+/** Emote usage is not tracked per user, so this is server-wide. */
+export async function getTopEmotes(
+    range: YearRange,
+    limit: number,
     ctx: Kysely<Database> = db(),
 ): Promise<EmoteStats[]> {
-    const results = await ctx
+    return await ctx
         .selectFrom("emoteUse")
         .innerJoin("emote", "emote.id", "emoteUse.emoteId")
         .where("emote.deletedAt", "is", null)
-        .groupBy(["emote.emoteId", "emote.name", "emote.isAnimated"])
+        .where("emoteUse.createdAt", ">=", range.start)
+        .where("emoteUse.createdAt", "<", range.end)
+        .groupBy(["emote.emoteId", "emote.name"])
         .select([
             "emote.emoteId",
             "emote.name as emoteName",
-            "emote.isAnimated",
             ({ fn }) => fn.countAll<number>().as("usageCount"),
         ])
-        .orderBy(sql<number>`COUNT(*)`, "desc")
+        .orderBy("usageCount", "desc")
         .limit(limit)
         .execute();
+}
 
-    return results.map(r => ({
-        emoteId: r.emoteId,
-        emoteName: r.emoteName,
-        isAnimated: r.isAnimated,
-        usageCount: r.usageCount,
-    }));
+export interface SpotifyStats {
+    playCount: number;
+    minutesListened: number;
+    topTracks: { name: string; artists: string; count: number }[];
+    topArtists: { name: string; count: number }[];
+}
+
+/**
+ * @returns `undefined` if the user has not activated the Lauscher or has no playbacks in the year.
+ */
+export async function getSpotifyStats(
+    userId: Snowflake,
+    range: YearRange,
+    limit: number,
+    ctx: Kysely<Database> = db(),
+): Promise<SpotifyStats | undefined> {
+    const registration = await ctx
+        .selectFrom("lauscherRegistration")
+        .where("userId", "=", userId)
+        .where("activated", "=", true)
+        .select("id")
+        .executeTakeFirst();
+    if (!registration) {
+        return undefined;
+    }
+
+    const logsInYear = ctx
+        .selectFrom("lauscherSpotifyLog")
+        .where("lauscherSpotifyLog.userId", "=", userId)
+        .where("lauscherSpotifyLog.startedActivity", ">=", range.start)
+        .where("lauscherSpotifyLog.startedActivity", "<", range.end);
+
+    const [totals, topTracks, topArtists] = await Promise.all([
+        logsInYear
+            .leftJoin("spotifyTracks", "spotifyTracks.trackId", "lauscherSpotifyLog.spotifyId")
+            .select(({ fn }) => [
+                fn.countAll<number>().as("playCount"),
+                fn.sum<number | null>("spotifyTracks.durationInMs").as("durationInMs"),
+            ])
+            .executeTakeFirstOrThrow(),
+        logsInYear
+            .innerJoin("spotifyTracks", "spotifyTracks.trackId", "lauscherSpotifyLog.spotifyId")
+            .groupBy(["spotifyTracks.trackId", "spotifyTracks.name"])
+            .select(({ fn }) => [
+                "spotifyTracks.trackId",
+                "spotifyTracks.name",
+                fn.countAll<number>().as("count"),
+            ])
+            .orderBy("count", "desc")
+            .orderBy("spotifyTracks.name", "asc")
+            .limit(limit)
+            .execute(),
+        ctx
+            .selectFrom("lauscherSpotifyLogView")
+            .where("userId", "=", userId)
+            .where("startedActivity", ">=", range.start)
+            .where("startedActivity", "<", range.end)
+            .groupBy(["artistId", "artistName"])
+            .select(({ fn }) => ["artistName as name", fn.countAll<number>().as("count")])
+            .orderBy("count", "desc")
+            .orderBy("artistName", "asc")
+            .limit(limit)
+            .execute(),
+    ]);
+
+    if (totals.playCount === 0) {
+        return undefined;
+    }
+
+    const trackArtists = await ctx
+        .selectFrom("spotifyTrackToArtists")
+        .innerJoin("spotifyArtists", "spotifyArtists.artistId", "spotifyTrackToArtists.artistId")
+        .where(
+            "spotifyTrackToArtists.trackId",
+            "in",
+            topTracks.length > 0 ? topTracks.map(t => t.trackId) : [""],
+        )
+        .select(["spotifyTrackToArtists.trackId", "spotifyArtists.name"])
+        .execute();
+
+    return {
+        playCount: totals.playCount,
+        minutesListened: Math.round((totals.durationInMs ?? 0) / 60_000),
+        topTracks: topTracks.map(t => ({
+            name: t.name,
+            artists: trackArtists
+                .filter(a => a.trackId === t.trackId)
+                .map(a => a.name)
+                .join(", "),
+            count: t.count,
+        })),
+        topArtists,
+    };
 }
