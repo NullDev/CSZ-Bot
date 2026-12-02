@@ -14,7 +14,7 @@ export default class ZusammenfassungCommand implements MessageCommand {
             before: message.id,
         });
 
-        const chatMessages: llm.ChatMessage[] = messages.map(m => ({
+        const chatMessages: llm.SummaryChatMessage[] = messages.map(m => ({
             author: m.author.displayName,
             content: m.content,
         }));
@@ -28,7 +28,7 @@ export default class ZusammenfassungCommand implements MessageCommand {
         );
     }
 
-    #bestUsefulSummary(messages: llm.ChatMessage[]): llm.AiSummary {
+    #bestUsefulSummary(messages: llm.SummaryChatMessage[]): llm.AiSummary {
         const res = [];
 
         const grouped = Object.groupBy(messages, msg => msg.author);

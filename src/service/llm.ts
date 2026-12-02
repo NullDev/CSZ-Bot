@@ -11,7 +11,7 @@ const responseFormatSchema = z.array(
 
 export type AiSummary = z.output<typeof responseFormatSchema>;
 
-export type ChatMessage = {
+export type SummaryChatMessage = {
     author: string;
     content: string;
 };
@@ -22,7 +22,7 @@ export function isAvailable(context: BotContext): boolean {
 
 export async function createSummary(
     context: BotContext,
-    messages: ChatMessage[],
+    messages: SummaryChatMessage[],
 ): Promise<AiSummary> {
     const client = context.openAiClient;
     if (!client) {
