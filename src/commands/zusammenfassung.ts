@@ -22,9 +22,22 @@ export default class ZusammenfassungCommand implements MessageCommand {
 
         await message.channel.sendTyping();
 
-        const summary = llm.isAvailable(context)
-            ? await llm.createSummary(context, chatMessages)
-            : this.#bestUsefulSummary(chatMessages);
+        let summary;
+        if (llm.isAvailable(context)) {
+            summary = await llm.createSummary(context, chatMessages);
+            if (summary.length === 0) {
+                summary = [
+                    {
+                        userName: "Hetzner",
+                        messagesSummary:
+                            "Unser LLM hat leider ne leere Zusammenfassung geliefert, daher hier die sinnvolle Zusammenfassung der Nachrichten",
+                    },
+                    ...this.#bestUsefulSummary(chatMessages),
+                ];
+            }
+        } else {
+            summary = this.#bestUsefulSummary(chatMessages);
+        }
 
         const response = [
             `Habe ${messages.size} Nachrichten abrufen können:`,
