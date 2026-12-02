@@ -47,6 +47,7 @@
     "kysely": "^0.29.9",
     "kysely-sqlite": "^0.2.0",
     "libsodium-wrappers": "^0.8.4",
+    "openai": "^7.68.0",
     "pino": "^10.4.0",
     "pino-pretty": "^13.2.0",
     "splid-js": "^1.5.3",

@@ -14,6 +14,7 @@ import type {
     GuildEmoji,
 } from "discord.js";
 import { SpotifyApi } from "@spotify/web-api-ts-sdk";
+import { OpenAI } from "openai";
 
 import type { UserMapEntry } from "#/commands/aoc.ts";
 import { readConfig, type GuildId } from "#/service/config.ts";
@@ -44,6 +45,8 @@ export interface BotContext {
     sendWelcomeMessage: boolean;
 
     spotifyClient: SpotifyApi | null;
+
+    openAiClient: OpenAI | null;
 
     youtube?: {
         cookieFilePath: string;
@@ -223,6 +226,14 @@ export async function createBotContext(
                   [],
               )
             : null,
+
+        openAiClient: config.openAi
+            ? new OpenAI({
+                  baseURL: config.openAi.baseURL,
+                  apiKey: config.openAi.apiKey,
+              })
+            : null,
+
         youtube: config.youtube,
         moderatorRoles: config.moderatorRoleIds,
         commandConfig: {

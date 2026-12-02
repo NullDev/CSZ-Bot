@@ -250,6 +250,14 @@ export const configSchema = (guild: Guild) => {
             })
             .optional(),
 
+        // pls use only privacy-preserving APIs here
+        openAi: z
+            .object({
+                baseURL: z.string(),
+                apiKey: z.string(),
+            })
+            .optional(),
+
         youtube: z
             .object({
                 cookieFilePath: z.string(),
