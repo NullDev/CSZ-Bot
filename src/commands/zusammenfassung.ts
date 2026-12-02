@@ -25,11 +25,17 @@ export default class ZusammenfassungCommand implements MessageCommand {
 
         await message.channel.sendTyping();
 
-        const sarcasm = randomBoolean(0.1) ? "Be sarcastic." : "";
+        const serverEmotes = context.guild.emojis.cache.map(e => `<:${e.name}:${e.id}>`);
+
+        const modification = randomBoolean(0.1)
+            ? "Be sarcastic."
+            : randomBoolean(0.1)
+              ? `Add random/matching discord emotes to each message. Available emotes: ${serverEmotes.join(" ")}`
+              : "";
 
         let summary;
         if (llm.isAvailable(context)) {
-            summary = await llm.createSummary(context, chatMessages, sarcasm);
+            summary = await llm.createSummary(context, chatMessages, modification);
             if (summary.length === 0) {
                 summary = [
                     {
