@@ -32,7 +32,7 @@ export async function createSummary(
     const payload = messages.map(msg => `${msg.author}: ${msg.content}`).join("\n");
 
     const response = await client.chat.completions.create({
-        model: "gpt-4",
+        model: "Qwen/Qwen3.6-35B-A3B-FP8",
         messages: [
             {
                 role: "system",
