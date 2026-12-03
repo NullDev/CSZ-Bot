@@ -33,7 +33,7 @@ export default class ZusammenfassungCommand implements MessageCommand {
         const serverEmotes = context.guild.emojis.cache
             .filter(e => e.available !== false && e.name)
             .map(e => e.toString())
-            .slice(0, 20);
+            .slice(0, 100);
 
         const modification = randomBoolean(0.1)
             ? "Be sarcastic."
