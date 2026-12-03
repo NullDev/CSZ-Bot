@@ -2,6 +2,9 @@ import type { MessageCommand } from "#/commands/command.ts";
 import type { BotContext } from "#/context.ts";
 import type { ProcessableMessage } from "#/service/command.ts";
 
+import * as sentry from "@sentry/node";
+
+import log from "#log";
 import * as llm from "#/service/llm.ts";
 import * as chunking from "#/service/chunking.ts";
 import { randomBoolean } from "#/service/random.ts";
@@ -17,33 +20,43 @@ export default class ZusammenfassungCommand implements MessageCommand {
         });
 
         const chatMessages = messages
+            .filter(m => !m.author.bot)
             .map(m => ({
                 author: m.author.displayName,
-                content: m.content,
+                content: m.cleanContent.trim(),
             }))
+            .filter(m => m.content.length > 0)
             .toReversed();
 
         await message.channel.sendTyping();
 
         const serverEmotes = context.guild.emojis.cache
-            .map(e => `<:${e.name}:${e.id}>`)
+            .filter(e => e.available !== false && e.name)
+            .map(e => e.toString())
             .slice(0, 20);
 
         const modification = randomBoolean(0.1)
             ? "Be sarcastic."
-            : randomBoolean(0.1)
-              ? `Add random/matching discord emotes to each message based on the emote name. Emote format: "<:name:id>" Available emotes which you have to include verbatim (with everything between < and >): ${serverEmotes.join(" ")}`
+            : randomBoolean(0.1) && serverEmotes.length > 0
+              ? `IMPORTANT: Every messagesSummary MUST contain at least one discord emote that matches its content (judge by the emote name). Emotes do not count towards the word limit. Only use emotes from this list and copy them verbatim, including everything between < and >: ${serverEmotes.join(" ")}`
               : "";
 
-        let summary;
-        if (llm.isAvailable(context)) {
-            summary = await llm.createSummary(context, chatMessages, modification);
+        let summary: llm.AiSummary;
+        if (llm.isAvailable(context) && chatMessages.length > 0) {
+            try {
+                summary = await llm.createSummary(context, chatMessages, modification);
+            } catch (err) {
+                log.error(err, "Could not create LLM summary");
+                sentry.captureException(err);
+                summary = [];
+            }
+
             if (summary.length === 0) {
                 summary = [
                     {
                         userName: "Hetzner",
                         messagesSummary:
-                            "Unser LLM hat leider ne leere Zusammenfassung geliefert, daher hier die sinnvolle Zusammenfassung der Nachrichten",
+                            "Unser LLM hat leider keine brauchbare Zusammenfassung geliefert, daher hier die sinnvolle Zusammenfassung der Nachrichten",
                     },
                     ...this.#bestUsefulSummary(chatMessages),
                 ];
