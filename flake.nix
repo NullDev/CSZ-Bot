@@ -20,7 +20,7 @@
             pkg-config
             cairo
             pango
-            nodejs_25
+            nodejs_26
           ] ++ lib.optionals stdenv.isDarwin (with darwin.apple_sdk.frameworks; [
             CoreText
           ]);
