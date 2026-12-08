@@ -21,4 +21,4 @@ config.json
 .npmrc
 data/
 docs/
-lefthook.yml
+.vite-hooks

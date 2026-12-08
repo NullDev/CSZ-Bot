@@ -84,7 +84,7 @@ npm start
 ```
 
 ### Housekeeping
-Formatieren und Linten passiert durch lefthook automatisch beim Committen/Pushen. Manuell kannst du das machen:
+Formatieren und Linten passiert durch Git-Hooks (Vite+) automatisch beim Committen/Pushen. Manuell kannst du das machen:
 - Formatieren: `npm run format`
 - Linten: `npm run lint`
 - Fixbare Linter-Fehler automatisch fixen: `npm run lint:fix`

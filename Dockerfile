@@ -12,7 +12,7 @@ FROM node:alpine AS runtime-dependencies
         --mount=type=cache,target=/root/.npm \
         NODE_ENV=production \
         YOUTUBE_DL_SKIP_DOWNLOAD=true \
-        npm ci
+        npm ci --ignore-scripts
 
 FROM node:alpine
     WORKDIR /app
