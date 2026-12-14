@@ -533,12 +533,12 @@ async function runMerkurleiter(
         content.components[0].addActionRowComponents(a =>
             a.addComponents(
                 new ButtonBuilder()
-                    .setCustomId("ladder-climb")
-                    .setLabel("Höher steigen")
-                    .setStyle(ButtonStyle.Primary),
-                new ButtonBuilder()
                     .setCustomId("ladder-collect")
                     .setLabel("Einsammeln")
+                    .setStyle(ButtonStyle.Secondary),
+                new ButtonBuilder()
+                    .setCustomId("ladder-climb")
+                    .setLabel("Höher steigen")
                     .setStyle(ButtonStyle.Success),
             ),
         );
