@@ -23,7 +23,12 @@ import * as sentry from "@sentry/node";
 
 import type { BotContext } from "#/context.ts";
 import type { Loot, LootId } from "#/storage/db/model.ts";
-import type { LootAttributeTemplate, LootTemplate, TimeBasedWeightConfig } from "#/storage/loot.ts";
+import type {
+    LootAttributeTemplate,
+    LootTemplate,
+    SeasonalWeightConfig,
+    TimeBasedWeightConfig,
+} from "#/storage/loot.ts";
 import {
     randomBoolean,
     randomEntry,
@@ -122,11 +127,13 @@ export function randomizedLootClaim(predecessorLootId: LootId | null = null): Lo
 }
 
 export async function randomizedLootDrop(winner: User): Promise<Omit<ClaimedLootDrop, "loot">> {
-    const timeBasedWeightKey = getCurrentTimeBasedKey();
+    const now = zonedNow();
+    const timeBasedWeightKey = getTimeBasedKey(now);
+    const seasonKey = getSeasonKey(now);
 
-    const defaultWeights = timeBasedWeightKey
-        ? lootTemplates.map(t => t.timeBasedWeight?.[timeBasedWeightKey] ?? t.weight)
-        : lootTemplates.map(t => t.weight);
+    const defaultWeights = lootTemplates.map(t =>
+        getEffectiveWeight(t, timeBasedWeightKey, seasonKey),
+    );
 
     const { messages, weights } = await getDropWeightAdjustments(winner, defaultWeights);
 
@@ -435,10 +442,35 @@ export async function createDropTakenContent(
     };
 }
 
-function getCurrentTimeBasedKey(): keyof TimeBasedWeightConfig | undefined {
+export function getEffectiveWeight(
+    template: LootTemplate,
+    timeBasedWeightKey: keyof TimeBasedWeightConfig | undefined,
+    seasonKey: keyof SeasonalWeightConfig | undefined,
+): number {
+    const seasonalWeight = seasonKey ? template.seasonalWeight?.[seasonKey] : undefined;
+    if (seasonalWeight !== undefined) {
+        return seasonalWeight;
+    }
+
+    const timeBasedWeight = timeBasedWeightKey
+        ? template.timeBasedWeight?.[timeBasedWeightKey]
+        : undefined;
+    return timeBasedWeight ?? template.weight;
+}
+
+export function getSeasonKey(
+    date: Temporal.ZonedDateTime | Temporal.PlainDate,
+): keyof SeasonalWeightConfig | undefined {
+    if (date.month === 12 && date.day <= 26) {
+        return "christmas";
+    }
+    return undefined;
+}
+
+function getTimeBasedKey(now: Temporal.ZonedDateTime): keyof TimeBasedWeightConfig | undefined {
     // Caution: using a ZonedDateTime and comparing the hour to the raw values breaks when daylight-saving-time happens (an hour can happen multiple times)
     // We disregard these edge-cases, but keep it in mind
-    const hour = zonedNow().hour;
+    const hour = now.hour;
 
     // :shibakek:
     switch (true) {

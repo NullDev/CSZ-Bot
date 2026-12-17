@@ -37,10 +37,20 @@ export interface TimeBasedWeightConfig {
     evening?: number;
 }
 
+/**
+ * Weights that override the default (and time-based) weight while a season is active.
+ * Use `weight: 0` together with a seasonal weight to make an item only droppable during that season.
+ */
+export interface SeasonalWeightConfig {
+    /** 1st December until 26th December (Europe/Berlin) */
+    christmas?: number;
+}
+
 export interface LootTemplate {
     id: LootKindId;
     weight: number;
     timeBasedWeight?: TimeBasedWeightConfig;
+    seasonalWeight?: SeasonalWeightConfig;
     displayName: string;
     titleText: string;
     dropDescription: string;

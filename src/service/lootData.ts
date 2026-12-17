@@ -71,6 +71,12 @@ export const LootKind = Object.freeze({
     GESCHENKPAPIER: 56,
     DUERUEM: 57,
     TAXI_TELLER: 58,
+    MANDARINE: 59,
+    SCHOKO_WEIHNACHTSMANN: 60,
+    WEIHNACHTSPLAETZCHEN: 61,
+    LEBKUCHENMANN: 62,
+    GLUEHWEIN: 63,
+    CHRISTSTOLLEN: 64,
 } as const);
 export type LootKindId = (typeof LootKind)[keyof typeof LootKind];
 
@@ -223,6 +229,9 @@ export const lootTemplateMap: Record<LootKindId, LootTemplate> = {
     [LootKind.GESCHENK]: {
         id: LootKind.GESCHENK,
         weight: 2,
+        seasonalWeight: {
+            christmas: 15,
+        },
         displayName: "Geschenk",
         titleText: "Ein Geschenk",
         dropDescription: "Du kannst jemand anderem eine Freude machen :feelsamazingman:",
@@ -880,6 +889,9 @@ export const lootTemplateMap: Record<LootKindId, LootTemplate> = {
     [LootKind.GESCHENKPAPIER]: {
         id: LootKind.GESCHENKPAPIER,
         weight: 12,
+        seasonalWeight: {
+            christmas: 25,
+        },
         displayName: "Geschenkpapier",
         titleText: "Das sieht ja super cringe aus, wer würde sich denn darüber freuen wollen?",
         dropDescription:
@@ -969,6 +981,98 @@ export const lootTemplateMap: Record<LootKindId, LootTemplate> = {
         emote: "🍽️",
         asset: "assets/loot/58-taxi_teller.jpg",
         initialAttributes: [LootAttributeKind.NUTRI_SCORE_E],
+        wrapable: true,
+    },
+    [LootKind.MANDARINE]: {
+        // Only droppable during christmas season
+        id: LootKind.MANDARINE,
+        weight: ACHTUNG_NICHT_DROPBAR_WEIGHT_KG,
+        seasonalWeight: {
+            christmas: 30,
+        },
+        displayName: "Mandarine",
+        titleText: "Eine Mandarine",
+        dropDescription:
+            "Lag ganz unten im Nikolausstiefel. Die weiße Haut ziehst du natürlich komplett ab.",
+        emote: "🍊",
+        asset: "assets/loot/59-mandarine.jpg",
+        initialAttributes: [LootAttributeKind.NUTRI_SCORE_A, LootAttributeKind.SWEET],
+        wrapable: true,
+    },
+    [LootKind.SCHOKO_WEIHNACHTSMANN]: {
+        // Only droppable during christmas season
+        id: LootKind.SCHOKO_WEIHNACHTSMANN,
+        weight: ACHTUNG_NICHT_DROPBAR_WEIGHT_KG,
+        seasonalWeight: {
+            christmas: 25,
+        },
+        displayName: "Schoko-Weihnachtsmann",
+        titleText: "Einen Schoko-Weihnachtsmann",
+        dropDescription: "Hohl, aber trotzdem schön. Wird an Ostern als Osterhase wiederverwertet.",
+        emote: "🍫",
+        asset: "assets/loot/60-schoko-weihnachtsmann.jpg",
+        initialAttributes: [LootAttributeKind.NUTRI_SCORE_E, LootAttributeKind.SWEET],
+        wrapable: true,
+    },
+    [LootKind.WEIHNACHTSPLAETZCHEN]: {
+        // Only droppable during christmas season
+        id: LootKind.WEIHNACHTSPLAETZCHEN,
+        weight: ACHTUNG_NICHT_DROPBAR_WEIGHT_KG,
+        seasonalWeight: {
+            christmas: 25,
+        },
+        displayName: "Weihnachtsplätzchen",
+        titleText: "Eine Dose Weihnachtsplätzchen",
+        dropDescription: "Selbstgebacken von Oma. Unter den Plätzchen liegt Nähzeug.",
+        emote: "🍪",
+        asset: "assets/loot/61-weihnachtsplaetzchen.jpg",
+        initialAttributes: [LootAttributeKind.NUTRI_SCORE_E, LootAttributeKind.SWEET],
+        wrapable: true,
+    },
+    [LootKind.LEBKUCHENMANN]: {
+        // Only droppable during christmas season
+        id: LootKind.LEBKUCHENMANN,
+        weight: ACHTUNG_NICHT_DROPBAR_WEIGHT_KG,
+        seasonalWeight: {
+            christmas: 20,
+        },
+        displayName: "Lebkuchenmann",
+        titleText: "Einen Lebkuchenmann",
+        dropDescription:
+            "Trägt eine Fliege und hat ein Glas Milch dabei. Zuerst wird der Kopf gegessen.",
+        emote: "🍪",
+        asset: "assets/loot/62-lebkuchenmann.jpg",
+        initialAttributes: [LootAttributeKind.NUTRI_SCORE_E, LootAttributeKind.SWEET],
+        wrapable: true,
+    },
+    [LootKind.GLUEHWEIN]: {
+        // Only droppable during christmas season
+        id: LootKind.GLUEHWEIN,
+        weight: ACHTUNG_NICHT_DROPBAR_WEIGHT_KG,
+        seasonalWeight: {
+            christmas: 20,
+        },
+        displayName: "Glühwein",
+        titleText: "Eine Tasse Glühwein",
+        dropDescription: "Mit Schuss. 4 € Tassenpfand, die Tasse behältst du trotzdem.",
+        emote: "🍷",
+        asset: "assets/loot/63-gluehwein.jpg",
+        initialAttributes: [LootAttributeKind.NUTRI_SCORE_E, LootAttributeKind.SWEET],
+        wrapable: true,
+    },
+    [LootKind.CHRISTSTOLLEN]: {
+        // Only droppable during christmas season
+        id: LootKind.CHRISTSTOLLEN,
+        weight: ACHTUNG_NICHT_DROPBAR_WEIGHT_KG,
+        seasonalWeight: {
+            christmas: 20,
+        },
+        displayName: "Christstollen",
+        titleText: "Einen Christstollen",
+        dropDescription: "Mehr Puderzucker als Stollen. Reicht bis Ostern.",
+        emote: "🍞",
+        asset: "assets/loot/64-christstollen.jpg",
+        initialAttributes: [LootAttributeKind.NUTRI_SCORE_E, LootAttributeKind.SWEET],
         wrapable: true,
     },
 } as const;
