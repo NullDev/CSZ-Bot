@@ -77,6 +77,11 @@ export const LootKind = Object.freeze({
     LEBKUCHENMANN: 62,
     GLUEHWEIN: 63,
     CHRISTSTOLLEN: 64,
+    RACLETTEGRILL: 65,
+    BLEIGIESSEN: 66,
+    POLENBOELLER: 67,
+    SEKT: 68,
+    RAKETEN: 69,
 } as const);
 export type LootKindId = (typeof LootKind)[keyof typeof LootKind];
 
@@ -1073,6 +1078,84 @@ export const lootTemplateMap: Record<LootKindId, LootTemplate> = {
         emote: "🍞",
         asset: "assets/loot/64-christstollen.jpg",
         initialAttributes: [LootAttributeKind.NUTRI_SCORE_E, LootAttributeKind.SWEET],
+        wrapable: true,
+    },
+    [LootKind.RACLETTEGRILL]: {
+        // Only droppable during silvester season
+        id: LootKind.RACLETTEGRILL,
+        weight: ACHTUNG_NICHT_DROPBAR_WEIGHT_KG,
+        seasonalWeight: {
+            silvester: 35,
+        },
+        displayName: "Raclettegrill",
+        titleText: "Einen Raclettegrill",
+        dropDescription:
+            "Wird einmal im Jahr aus dem Keller geholt. Die Pfännchen von 2019 sind noch nicht gespült.",
+        emote: "🧀",
+        asset: "assets/loot/65-raclettegrill.jpg",
+        initialAttributes: [],
+        wrapable: true,
+    },
+    [LootKind.BLEIGIESSEN]: {
+        // Only droppable during silvester season
+        id: LootKind.BLEIGIESSEN,
+        weight: ACHTUNG_NICHT_DROPBAR_WEIGHT_KG,
+        seasonalWeight: {
+            silvester: 25,
+        },
+        displayName: "Bleigießen",
+        titleText: "Ein Bleigießen-Set",
+        dropDescription:
+            "Heißt jetzt Wachsgießen, weil Blei verboten ist. Deine Figur sieht aus wie ein Klumpen. Das bedeutet: Klumpen.",
+        emote: "🔮",
+        asset: "assets/loot/66-bleigiessen.jpg",
+        initialAttributes: [],
+        wrapable: true,
+    },
+    [LootKind.POLENBOELLER]: {
+        // Only droppable during silvester season
+        id: LootKind.POLENBOELLER,
+        weight: ACHTUNG_NICHT_DROPBAR_WEIGHT_KG,
+        seasonalWeight: {
+            silvester: 30,
+        },
+        displayName: "Polenböller",
+        titleText: "Einen Polenböller",
+        dropDescription:
+            "Direkt vom Markt hinter der Grenze. Hat keine CE-Kennzeichnung, aber dafür Charakter.",
+        emote: "🧨",
+        asset: "assets/loot/67-polenboeller.jpg",
+        initialAttributes: [],
+        wrapable: true,
+    },
+    [LootKind.SEKT]: {
+        // Only droppable during silvester season
+        id: LootKind.SEKT,
+        weight: ACHTUNG_NICHT_DROPBAR_WEIGHT_KG,
+        seasonalWeight: {
+            silvester: 40,
+        },
+        displayName: "Sekt",
+        titleText: "Eine Flasche Sekt",
+        dropDescription: "Rotkäppchen halbtrocken. Um Mitternacht ist er warm.",
+        emote: "🍾",
+        asset: "assets/loot/68-sekt.jpg",
+        initialAttributes: [],
+        wrapable: true,
+    },
+    [LootKind.RAKETEN]: {
+        // Only droppable during silvester season
+        id: LootKind.RAKETEN,
+        weight: ACHTUNG_NICHT_DROPBAR_WEIGHT_KG,
+        seasonalWeight: {
+            silvester: 40,
+        },
+        displayName: "Raketen",
+        titleText: "Ein Bündel Silvesterraketen",
+        dropDescription: "Aus der Leergutflasche gestartet. Landet beim Nachbarn auf dem Balkon.",
+        emote: "🎆",
+        asset: "assets/loot/69-raketen.jpg",
+        initialAttributes: [],
         wrapable: true,
     },
 } as const;

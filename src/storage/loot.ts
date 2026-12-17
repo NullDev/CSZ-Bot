@@ -44,6 +44,8 @@ export interface TimeBasedWeightConfig {
 export interface SeasonalWeightConfig {
     /** 1st December until 26th December (Europe/Berlin) */
     christmas?: number;
+    /** 27th December until 1st January (Europe/Berlin) */
+    silvester?: number;
 }
 
 export interface LootTemplate {

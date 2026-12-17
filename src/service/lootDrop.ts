@@ -464,6 +464,9 @@ export function getSeasonKey(
     if (date.month === 12 && date.day <= 26) {
         return "christmas";
     }
+    if ((date.month === 12 && date.day >= 27) || (date.month === 1 && date.day === 1)) {
+        return "silvester";
+    }
     return undefined;
 }
 
