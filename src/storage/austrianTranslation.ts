@@ -56,3 +56,7 @@ export function findTranslation(
             .executeTakeFirst()
     );
 }
+
+export function findAll(ctx = db()): Promise<AustrianTranslation[]> {
+    return ctx.selectFrom("austrianTranslations").selectAll().execute();
+}
