@@ -39,7 +39,7 @@
     "@spotify/web-api-ts-sdk": "^1.2.0",
     "chrono-node": "^2.10.3",
     "comment-json": "^5.0.0",
-    "croner": "^11.1.0",
+    "croner": "^11.2.1",
     "debug": "^4.4.3",
     "discord.js": "^14.28.1",
     "get-audio-duration": "^6.1.1",
