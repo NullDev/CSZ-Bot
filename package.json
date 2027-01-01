@@ -45,7 +45,7 @@
     "get-audio-duration": "^6.1.1",
     "graphviz-wasm": "^3.0.2",
     "jsdom": "^31.3.0",
-    "kysely": "^0.29.9",
+    "kysely": "^0.29.10",
     "kysely-sqlite": "^0.2.0",
     "libsodium-wrappers": "^0.8.4",
     "openai": "^7.74.0",
