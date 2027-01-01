@@ -1,108 +1,61 @@
 import type { BotContext } from "#/context.ts";
 import type { ProcessableMessage } from "#/service/command.ts";
 import type { MessageCommand } from "#/commands/command.ts";
+import type { AustrianTranslation } from "#/storage/db/model.ts";
 import * as austrianTranslation from "#/storage/austrianTranslation.ts";
 
-async function deOidaLine(line: string): Promise<string> {
-    // We cannot just split all words using \s*. That could tear apart words or translations like "fescher bub"
-    // Also, we need to take line breaks into account. We assume that tokens that are one translation unit
-    // won't get torn apart by a line break.
-    // This also reduces the number of combinations to check
+const regexSpecialCharacters = /[.*+?^${}()|[\]\\]/g;
 
-    const tokens = line
-        .split(/\s+/)
-        .map(s => s.trim().toLowerCase())
-        .filter(s => s.length > 0);
-
-    // We join adjacent tokens to terms that may come up in the database
-    // We do longest token combinations first, so more precise translations can be matched. For example, when translating:
-    // "oida der fesche bursch han recht"
-
-    // And the database contains these two translations:
-    // "der fesche bursch" | "holzi"
-    // "bursch"            | "junge"
-
-    // Then, we want to return "oida holzi han recht" instead of "oida der fesche junge han recht"
-
-    const aussieWordsToReplace = [];
-
-    for (const translationCandidate of enumerateAdjacentTokens(tokens)) {
-        const germanTranslation = await austrianTranslation.findTranslation(translationCandidate);
-        if (germanTranslation) {
-            // This is a rather dumb way of doing this.
-            // Consider the example from above: "oida der fesche bursch han recht"
-            // If "der fesche bursch" is found, the process could actually skip all translations overlapping
-            // with that three words, since they cannot occurr in any other translation any more
-
-            // However, we do it the simple way and add all found translations one after another (the largest first)
-            // This will lead to translations that don't replace anything, but we tolerate this flaw (who cares)
-            aussieWordsToReplace.push(germanTranslation);
-        }
-    }
-
-    let result = line;
-
-    for (const dbTranslation of aussieWordsToReplace) {
-        const caseInsensitivePattern = new RegExp(`\\b${dbTranslation.austrian}\\b`, "ig");
-        result = result.replaceAll(caseInsensitivePattern, dbTranslation.german);
-    }
-
-    return result;
+function normalizeTerm(value: string): string {
+    return value.trim().replace(/\s+/g, " ").toLowerCase();
 }
 
-function* enumerateAdjacentTokens(tokens: string[]) {
-    // Then, we want to return "oida holzi han recht" instead of "oida der fesche junge han recht"
-
-    // In that case, a rather inefficient lookup is made to the database. This example does queries for the following joined tokens:
-    // "oida der fesche bursch han recht" (startIndex = 0, adjacentTokenCount = 6)
-    // "oida der fesche bursch han" (startIndex = 0, adjacentTokenCount = 5)
-    // "der fesche bursch han recht" (startIndex = 1, adjacentTokenCount = 5)
-    // "oida der fesche bursch" (startIndex = 0, adjacentTokenCount = 4)
-    // "der fesche bursch han" (startIndex = 1, adjacentTokenCount = 4)
-    // "fesche bursch han recht" (startIndex = 2, adjacentTokenCount = 4)
-    // "oida der fesche" (startIndex = 0, adjacentTokenCount = 3)
-    // "der fesche bursch" (startIndex = 1, adjacentTokenCount = 3)
-    // "fesche bursch han" (startIndex = 2, adjacentTokenCount = 3)
-    // "bursch han recht" (startIndex = 3, adjacentTokenCount = 3)
-    // "oida der" (startIndex = 0, adjacentTokenCount = 2)
-    // "der fesche" (startIndex = 1, adjacentTokenCount = 2)
-    // "fesche bursch" (startIndex = 2, adjacentTokenCount = 2)
-    // "bursch han" (startIndex = 3, adjacentTokenCount = 2)
-    // "han recht" (startIndex = 4, adjacentTokenCount = 2)
-    // "oida" (startIndex = 0, adjacentTokenCount = 1)
-    // "der" (startIndex = 1, adjacentTokenCount = 1)
-    // "fesche" (startIndex = 2, adjacentTokenCount = 1)
-    // "bursch" (startIndex = 3, adjacentTokenCount = 1)
-    // "han" (startIndex = 4, adjacentTokenCount = 1)
-    // "recht" (startIndex = 5, adjacentTokenCount = 1)
-
-    // As this is O(n^2) (probably a bit less, dunno), we try to conceal this by breaking up the message into lines
-    // Loop invariant: startIndex + adjacentTokenCount is always <= tokens.length
-
-    // tl;dr: Sliding window over all adjacent words, starting with the largest window size
-
-    // TODO: If a message is really large without sufficient line breaks, we should break it apart heuristically
-
-    for (let adjacentTokenCount = tokens.length; adjacentTokenCount > 0; --adjacentTokenCount) {
-        for (let startIndex = 0; startIndex <= tokens.length - adjacentTokenCount; ++startIndex) {
-            const adjacentTokensForStartIndex = tokens.slice(
-                startIndex,
-                startIndex + adjacentTokenCount,
-            );
-            yield adjacentTokensForStartIndex.join(" ");
-        }
-    }
+function escapeRegex(value: string): string {
+    return value.replace(regexSpecialCharacters, "\\$&");
 }
 
-async function deOida(value: string): Promise<string> {
-    const lines = value
+function termToPatternSource(term: string): string {
+    return term.split(" ").map(escapeRegex).join("\\s+");
+}
+
+export function deOida(value: string, translations: readonly AustrianTranslation[]): string {
+    const translationsByTerm = new Map<string, AustrianTranslation>();
+    const sortedTranslations = translations
+        .map(translation => ({
+            translation,
+            term: normalizeTerm(translation.austrian),
+        }))
+        .filter(({ term }) => term.length > 0)
+        // JavaScript alternation picks the first match, so put longer phrases first
+        .toSorted((a, b) => b.term.length - a.term.length);
+
+    for (const { translation, term } of sortedTranslations) {
+        if (translationsByTerm.has(term)) {
+            continue;
+        }
+        translationsByTerm.set(term, translation);
+    }
+
+    if (translationsByTerm.size === 0) {
+        return value;
+    }
+
+    const patternSource = Array.from(translationsByTerm.keys(), termToPatternSource).join("|");
+    // Unicode-aware lookarounds prevent partial-word matches without treating regex syntax in user data as a pattern.
+    const pattern = new RegExp(
+        `(?<![\\p{L}\\p{M}\\p{N}_])(?:${patternSource})(?![\\p{L}\\p{M}\\p{N}_])`,
+        "giu",
+    );
+
+    return value
         .split("\n")
-        .map(s => s.trim())
-        .map(deOidaLine);
-
-    const translatedLines = await Promise.all(lines);
-
-    return translatedLines.join("\n");
+        .map(line =>
+            line.replace(
+                pattern,
+                match => translationsByTerm.get(normalizeTerm(match))?.german ?? match,
+            ),
+        )
+        .join("\n");
 }
 
 export default class DeOidaCommand implements MessageCommand {
@@ -135,7 +88,8 @@ export default class DeOidaCommand implements MessageCommand {
             return;
         }
 
-        const translation = await deOida(textToTranslate);
+        const translations = await austrianTranslation.findAll();
+        const translation = deOida(textToTranslate, translations);
 
         await messageToTranslate.reply({
             content: `🇦🇹 -> 🇩🇪: ${translation}`,
